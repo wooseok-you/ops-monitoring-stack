@@ -1,0 +1,38 @@
+groups:
+  - name: ops_monitoring_alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "实例失联: {{ $labels.job }} ({{ $labels.instance }})"
+          description: "目标 {{ $labels.instance }} 已连续 30 秒无法被 Prometheus 抓取。"
+
+      - alert: DemoAppHighErrorRate
+        expr: |
+          (
+            sum(rate(demo_app_http_requests_total{status=~"5.."}[2m]))
+            /
+            sum(rate(demo_app_http_requests_total[2m]))
+          ) > 0.1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "demo-app 5xx 错误率过高"
+          description: "最近 2 分钟 5xx 错误率超过 10%（当前值: {{ $value | humanizePercentage }}）。"
+
+      - alert: DemoAppHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(demo_app_http_request_duration_seconds_bucket[2m])) by (le)
+          ) > 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "demo-app P95 延迟过高"
+          description: "最近 2 分钟 P95 响应耗时超过 1 秒（当前值: {{ $value | humanizeDuration }}）。"
